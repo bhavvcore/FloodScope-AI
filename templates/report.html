@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Report FS-{{ '%05d' % r['id'] }} · FloodScope AI{% endblock %}
+{% block heading %}Assessment Report{% endblock %}
+
+{% block content %}
+
+<div class="d-flex gap-2 mb-4 no-print">
+    <a href="{{ url_for('report_pdf', analysis_id=r['id']) }}" class="btn-fs btn-primary-fs">
+        <i class="bi bi-file-earmark-pdf"></i> Download PDF
+    </a>
+    <button onclick="window.print()" class="btn-fs btn-ghost-fs">
+        <i class="bi bi-printer"></i> Print
+    </button>
+    <a href="{{ url_for('result', analysis_id=r['id']) }}" class="btn-fs btn-ghost-fs">
+        <i class="bi bi-arrow-left"></i> Back to result
+    </a>
+</div>
+
+<!-- ==================== DOCUMENT ==================== -->
+<div class="card-fs" style="max-width:900px;margin:0 auto">
+
+    <!-- Severity rule across the top, matching the PDF -->
+    <div style="height:5px;background:var(--sev-{{ r['severity']|lower }})"></div>
+
+    <div class="card-body-fs" style="padding:34px">
+
+        <!-- Masthead -->
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 pb-3 mb-4"
+             style="border-bottom:1px solid var(--line)">
+            <div>
+                <h2 style="font-size:21px;margin:0;letter-spacing:-.02em">
+                    FLOOD DAMAGE ASSESSMENT REPORT
+                </h2>
+                <div class="mono mt-1" style="font-size:10.5px;color:var(--muted);letter-spacing:.1em">
+                    FLOODSCOPE AI · ARBORVITAE.AI · SATELLITE IMAGERY ANALYSIS DIVISION
+                </div>
+            </div>
+            <div class="brand-mark" style="width:44px;height:44px;font-size:20px">
+                <i class="bi bi-water"></i>
+            </div>
+        </div>
+
+        <!-- Meta grid -->
+        <div class="row g-3 mb-4">
+            {% set meta = [
+                ('Report ID', 'FS-' ~ '%05d' % r['id']),
+                ('Generated', generated),
+                ('Location', r['location']),
+                ('Analyst', nav_user['full_name'] if nav_user else '—'),
+                ('Source file', r['original_filename']),
+                ('Inference engine', r['backend'])
+            ] %}
+            {% for label, value in meta %}
+            <div class="col-sm-6 col-lg-4">
+                <div class="kpi-label">{{ label }}</div>
+                <div style="font-size:13px;font-weight:600;color:var(--ink);
+                            word-break:break-word">{{ value }}</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Severity banner -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4"
+             style="background:var(--sev-{{ r['severity']|lower }});
+                    border-radius:var(--radius-sm);padding:13px 20px;color:#0B1622">
+            <span class="mono" style="font-weight:700;letter-spacing:.08em;font-size:13px">
+                SEVERITY: {{ r['severity']|upper }}
+            </span>
+            <span class="mono" style="font-weight:700;font-size:13px">
+                {{ '%.1f'|format(r['flooded_percent']) }}% INUNDATED
+            </span>
+            <span class="mono" style="font-weight:700;font-size:13px">
+                {{ r['priority']|upper }}
+            </span>
+        </div>
+
+        <!-- 1. Summary -->
+        <div class="eyebrow mb-3">01 — Assessment summary</div>
+        <div class="row g-3 mb-4">
+            {% set summary = [
+                ('Flooded area', '%.2f'|format(r['flooded_percent']) ~ ' %'),
+                ('Severity class', r['severity']),
+                ('Confidence', '%.1f'|format(r['confidence']) ~ ' %'),
+                ('Damage level', r['damage_level']),
+                ('Damage index', '%.1f'|format(r['damage_score']) ~ ' / 100'),
+                ('Emergency priority', r['priority']),
+                ('Flood zones', r['region_count']),
+                ('Assets in water', r['submerged_assets'])
+            ] %}
+            {% for label, value in summary %}
+            <div class="col-6 col-md-3">
+                <div style="background:var(--surface-2);border-radius:var(--radius-sm);
+                            padding:12px 14px;height:100%">
+                    <div class="kpi-label">{{ label }}</div>
+                    <div class="metric" style="font-size:17px;font-weight:600;margin-top:3px">
+                        {{ value }}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- 2. Remarks -->
+        <div class="eyebrow mb-3">02 — AI remarks</div>
+        <p style="font-size:13.5px;line-height:1.75;color:var(--ink-2)">{{ r['remarks'] }}</p>
+
+        {% if r['notes'] %}
+        <p style="font-size:12.5px;color:var(--muted);border-left:2px solid var(--line);
+                  padding-left:12px;margin-top:12px">
+            <strong>Analyst notes:</strong> {{ r['notes'] }}
+        </p>
+        {% endif %}
+
+        <!-- 3. Imagery -->
+        <div class="eyebrow mb-3 mt-4">03 — Imagery</div>
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <img class="img-frame" alt="Source imagery"
+                     src="{{ url_for('static', filename='uploads/' ~ r['stored_filename']) }}">
+                <div class="text-center mt-2" style="font-size:11.5px;color:var(--muted)">
+                    Source imagery
+                </div>
+            </div>
+            <div class="col-md-6">
+                <img class="img-frame" alt="Detected flood extent"
+                     src="{{ url_for('static', filename='results/' ~ r['overlay_image']) }}">
+                <div class="text-center mt-2" style="font-size:11.5px;color:var(--muted)">
+                    Detected flood extent
+                </div>
+            </div>
+            <div class="col-12">
+                <img class="img-frame" alt="Intensity heatmap"
+                     src="{{ url_for('static', filename='results/' ~ r['heatmap_image']) }}">
+                <div class="text-center mt-2" style="font-size:11.5px;color:var(--muted)">
+                    Inundation intensity heatmap
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Change detection -->
+        {% if comparison %}
+        <div class="eyebrow mb-3">04 — Change detection</div>
+        <table class="table-fs mb-3">
+            <tbody>
+                <tr><td>Water coverage — before event</td>
+                    <td class="num">{{ '%.2f'|format(comparison.water_before_pct) }} %</td></tr>
+                <tr><td>Water coverage — after event</td>
+                    <td class="num">{{ '%.2f'|format(comparison.water_after_pct) }} %</td></tr>
+                <tr><td><strong>Newly inundated area</strong></td>
+                    <td class="num" style="color:var(--sev-critical);font-weight:600">
+                        {{ '%.2f'|format(comparison.newly_flooded_pct) }} %</td></tr>
+            </tbody>
+        </table>
+        <img class="img-frame mb-2" alt="Change map"
+             src="{{ url_for('static', filename='results/' ~ comparison.change_image) }}">
+        <div class="text-center mb-4" style="font-size:11.5px;color:var(--muted)">
+            Blue: pre-existing water · Red: newly flooded terrain
+        </div>
+        {% endif %}
+
+        <!-- 5. Zone table -->
+        {% if regions %}
+        <div class="eyebrow mb-3">{{ '05' if comparison else '04' }} — Flood zone breakdown</div>
+        <table class="table-fs mb-4">
+            <thead>
+                <tr><th>Zone</th><th>Share of frame</th><th>Area (px)</th>
+                    <th>Confidence</th><th>Bounding box</th></tr>
+            </thead>
+            <tbody>
+                {% for z in regions %}
+                <tr>
+                    <td class="mono">Z{{ loop.index }}</td>
+                    <td class="num">{{ '%.2f'|format(z.area_pct) }}%</td>
+                    <td class="num">{{ '{:,}'.format(z.area_px) }}</td>
+                    <td class="num">{{ '%.0f'|format(z.confidence * 100) }}%</td>
+                    <td class="mono" style="font-size:11px">{{ z.bbox | join(', ') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        <!-- 6. Recommendations -->
+        <div class="eyebrow mb-3">
+            {{ '06' if comparison else '05' }} — Disaster response recommendations
+        </div>
+        {% for rec in recommendations %}
+        <div class="rec-item">
+            <span class="n">{{ '%02d' % loop.index }}</span>
+            <span>{{ rec }}</span>
+        </div>
+        {% endfor %}
+
+        <!-- 7. Sign-off -->
+        <div class="row g-4 mt-4 pt-4" style="border-top:1px solid var(--line)">
+            {% for role in ['Assessed by', 'Reviewed by', 'Approved by'] %}
+            <div class="col-md-4">
+                <div class="kpi-label mb-4">{{ role }}</div>
+                <div style="border-top:1px solid var(--line);padding-top:7px;font-size:12.5px">
+                    {{ nav_user['full_name'] if loop.first and nav_user else '&nbsp;' | safe }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <p class="mt-4 mb-0 text-center" style="font-size:10.5px;color:var(--muted)">
+            Machine-generated assessment produced by FloodScope AI.
+            Verify against ground truth before operational deployment.
+        </p>
+    </div>
+</div>
+
+{% endblock %}

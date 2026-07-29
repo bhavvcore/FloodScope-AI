@@ -1,0 +1,21 @@
+# ============================================================
+#  FloodScope AI - DEPLOYMENT dependencies
+#  Use this file on Render / Railway / Fly.io free tiers.
+#
+#  Deliberately EXCLUDES torch + ultralytics (~800 MB). Those
+#  exceed free-tier build size and timeout limits. The app
+#  detects their absence and runs the OpenCV hybrid pipeline,
+#  which produces a complete, correct result.
+#
+#  For a paid tier with a GPU, use requirements.txt instead.
+# ============================================================
+
+Flask==3.0.3
+Werkzeug==3.0.3
+gunicorn==22.0.0            # production WSGI server
+
+opencv-python-headless==4.10.0.84   # headless is required: servers have no GUI
+numpy==1.26.4
+Pillow==10.4.0
+
+reportlab==4.2.2

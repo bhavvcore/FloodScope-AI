@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+{% block title %}Assessment FS-{{ '%05d' % r['id'] }} · FloodScope AI{% endblock %}
+{% block heading %}Assessment Result{% endblock %}
+
+{% block content %}
+
+<!-- ==================== HEADER ==================== -->
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+    <div>
+        <div class="eyebrow mb-2" style="max-width:250px">
+            Report FS-{{ '%05d' % r['id'] }}
+        </div>
+        <h2 style="font-size:22px;margin:0">{{ r['location'] }}</h2>
+        <div class="mono mt-2 d-flex flex-wrap gap-3"
+             style="font-size:11.5px;color:var(--muted)">
+            <span><i class="bi bi-calendar3"></i> {{ r['created_at'] | pretty_date }}</span>
+            <span><i class="bi bi-file-earmark-image"></i> {{ r['original_filename'] }}</span>
+            <span><i class="bi bi-stopwatch"></i> {{ r['processing_time'] }}s</span>
+            <span><i class="bi bi-cpu"></i> {{ r['backend'] }}</span>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 no-print">
+        <a href="{{ url_for('report_pdf', analysis_id=r['id']) }}"
+           class="btn-fs btn-primary-fs">
+            <i class="bi bi-file-earmark-pdf"></i> Download PDF
+        </a>
+        <a href="{{ url_for('report', analysis_id=r['id']) }}"
+           class="btn-fs btn-ghost-fs">
+            <i class="bi bi-printer"></i> Print view
+        </a>
+        <a href="{{ url_for('upload') }}" class="btn-fs btn-ghost-fs">
+            <i class="bi bi-plus-lg"></i> New
+        </a>
+    </div>
+</div>
+
+<!-- ==================== SEVERITY GAUGE (signature) ==================== -->
+<div class="card-fs mb-4 rise"
+     style="border-left:3px solid var(--sev-{{ r['severity']|lower }})">
+    <div class="card-body-fs">
+        <div class="row g-4 align-items-center">
+
+            <div class="col-lg-5">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <span class="sev sev-{{ r['severity']|lower }}"
+                          style="font-size:12.5px;padding:5px 14px">
+                        {{ r['severity'] }}
+                    </span>
+                    <span class="priority p{{ r['priority'][1] }}">{{ r['priority'] }}</span>
+                </div>
+
+                <!-- Segmented depth gauge: severity read as a rising water staff -->
+                <div class="gauge" data-gauge="{{ r['severity'] }}">
+                    <div class="gauge-track">
+                        <div class="gauge-seg"></div>
+                        <div class="gauge-seg"></div>
+                        <div class="gauge-seg"></div>
+                        <div class="gauge-seg"></div>
+                    </div>
+                    <div class="gauge-scale">
+                        <span>Low</span><span>Moderate</span>
+                        <span>High</span><span>Critical</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="row g-3 text-lg-end">
+                    {% set metrics = [
+                        ('Flooded area', '%.2f'|format(r['flooded_percent']) ~ '%'),
+                        ('Confidence', '%.1f'|format(r['confidence']) ~ '%'),
+                        ('Damage index', '%.1f'|format(r['damage_score']) ~ '/100'),
+                        ('Damage level', r['damage_level'])
+                    ] %}
+                    {% for label, value in metrics %}
+                    <div class="col-6 col-md-3">
+                        <div class="kpi-label">{{ label }}</div>
+                        <div class="metric" style="font-size:22px;font-weight:600;
+                             color:{{ 'var(--sev-' ~ r['severity']|lower ~ ')' if loop.index == 1 else 'var(--ink)' }}">
+                            {{ value }}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+
+    <!-- ==================== IMAGERY ==================== -->
+    <div class="col-xl-8">
+
+        <div class="card-fs mb-4 rise">
+            <div class="card-head">
+                <h3>Imagery analysis</h3>
+                <span class="mono" style="font-size:10px;color:var(--muted)">
+                    {{ r['region_count'] }} ZONE{{ '' if r['region_count'] == 1 else 'S' }} DETECTED
+                </span>
+            </div>
+            <div class="card-body-fs">
+
+                <!-- Tab strip -->
+                <ul class="nav nav-pills mb-3" role="tablist"
+                    style="gap:5px;background:var(--surface-2);padding:4px;
+                           border-radius:var(--radius-sm);display:inline-flex">
+                    {% set tabs = [
+                        ('overlay', 'Detection overlay', 'bounding-box'),
+                        ('slider', 'Source vs detected', 'arrows-collapse-vertical'),
+                        ('heatmap', 'Intensity heatmap', 'thermometer-half'),
+                        ('mask', 'Binary mask', 'square-half')
+                    ] %}
+                    {% for id, label, icon in tabs %}
+                    <li class="nav-item" role="presentation">
+                        <button class="auth-tab {{ 'active' if loop.first }}"
+                                data-bs-toggle="pill" data-bs-target="#tab-{{ id }}"
+                                type="button" style="padding:7px 14px">
+                            <i class="bi bi-{{ icon }}"></i> {{ label }}
+                        </button>
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="tab-overlay">
+                        <img class="img-frame" alt="Flood detection overlay"
+                             src="{{ url_for('static', filename='results/' ~ r['overlay_image']) }}">
+                        <p class="mt-2 mb-0" style="font-size:12px;color:var(--muted)">
+                            Tinted fill marks segmented water. Boxes rank the largest
+                            flood polygons by area, labelled with their share of the
+                            frame and per-zone confidence.
+                        </p>
+                    </div>
+
+                    <div class="tab-pane fade" id="tab-slider">
+                        <!-- Drag-to-reveal comparison between source and detection -->
+                        <div class="compare">
+                            <img src="{{ url_for('static', filename='uploads/' ~ r['stored_filename']) }}"
+                                 alt="Source imagery">
+                            <div class="after-layer">
+                                <img src="{{ url_for('static', filename='results/' ~ r['overlay_image']) }}"
+                                     alt="Detected flood extent">
+                            </div>
+                            <div class="handle"></div>
+                            <span class="tag l">DETECTED</span>
+                            <span class="tag r">SOURCE</span>
+                        </div>
+                        <p class="mt-2 mb-0" style="font-size:12px;color:var(--muted)">
+                            Drag the handle to wipe between the raw capture and the
+                            segmentation result.
+                        </p>
+                    </div>
+
+                    <div class="tab-pane fade" id="tab-heatmap">
+                        <img class="img-frame" alt="Inundation intensity heatmap"
+                             src="{{ url_for('static', filename='results/' ~ r['heatmap_image']) }}">
+                        <p class="mt-2 mb-0" style="font-size:12px;color:var(--muted)">
+                            Warmer tones indicate higher water-detection probability.
+                            Cool zones near the shoreline are marginal and worth
+                            verifying against ground reports.
+                        </p>
+                    </div>
+
+                    <div class="tab-pane fade" id="tab-mask">
+                        <img class="img-frame" alt="Binary segmentation mask"
+                             src="{{ url_for('static', filename='results/' ~ r['mask_image']) }}">
+                        <p class="mt-2 mb-0" style="font-size:12px;color:var(--muted)">
+                            The binary mask after morphological cleanup — white pixels
+                            are the ones counted toward flooded area.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ---------- BEFORE / AFTER CHANGE DETECTION ---------- -->
+        {% if comparison %}
+        <div class="card-fs mb-4 rise">
+            <div class="card-head">
+                <h3>Change detection</h3>
+                <span class="mono" style="font-size:10px;color:var(--muted)">
+                    BEFORE VS AFTER
+                </span>
+            </div>
+            <div class="card-body-fs">
+                <div class="row g-3 mb-3">
+                    {% set comp = [
+                        ('Water before', comparison.water_before_pct, 'var(--muted)'),
+                        ('Water after', comparison.water_after_pct, 'var(--ink)'),
+                        ('Newly flooded', comparison.newly_flooded_pct, 'var(--sev-critical)')
+                    ] %}
+                    {% for label, value, colour in comp %}
+                    <div class="col-4">
+                        <div class="kpi-label">{{ label }}</div>
+                        <div class="metric" style="font-size:20px;font-weight:600;color:{{ colour }}">
+                            {{ '%.2f'|format(value) }}%
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="compare">
+                    <img src="{{ url_for('static', filename='uploads/' ~ r['before_filename']) }}"
+                         alt="Pre-event imagery">
+                    <div class="after-layer">
+                        <img src="{{ url_for('static', filename='results/' ~ comparison.change_image) }}"
+                             alt="Change map">
+                    </div>
+                    <div class="handle"></div>
+                    <span class="tag l">AFTER · CHANGE MAP</span>
+                    <span class="tag r">BEFORE</span>
+                </div>
+
+                <p class="mt-2 mb-0" style="font-size:12px;color:var(--muted)">
+                    Blue marks pre-existing water bodies; red marks newly inundated
+                    terrain. Only the red area counts as flood damage — permanent
+                    rivers and lakes are excluded.
+                </p>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ---------- ZONE BREAKDOWN ---------- -->
+        {% if regions %}
+        <div class="card-fs rise">
+            <div class="card-head">
+                <h3>Flood zone breakdown</h3>
+                <span class="mono" style="font-size:10px;color:var(--muted)">
+                    RANKED BY AREA
+                </span>
+            </div>
+            <div class="card-body-fs">
+                {# Build the Z1..Zn label list, since Jinja has no range filter #}
+                {% set zone_labels = [] %}
+                {% for z in regions %}
+                    {% set _ = zone_labels.append('Z' ~ loop.index) %}
+                {% endfor %}
+
+                <div style="height:{{ 42 + regions|length * 26 }}px" class="mb-3">
+                    <canvas id="zoneChart"
+                            data-severity="{{ r['severity'] }}"
+                            data-labels='{{ zone_labels | tojson }}'
+                            data-values='{{ regions | map(attribute="area_pct") | list | tojson }}'></canvas>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table-fs">
+                        <thead>
+                            <tr>
+                                <th>Zone</th><th>Share of frame</th>
+                                <th>Area (px)</th><th>Confidence</th>
+                                <th>Bounding box</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for z in regions %}
+                            <tr>
+                                <td class="mono" style="color:var(--sev-{{ r['severity']|lower }});font-weight:600">
+                                    Z{{ loop.index }}
+                                </td>
+                                <td class="num">{{ '%.2f'|format(z.area_pct) }}%</td>
+                                <td class="num">{{ '{:,}'.format(z.area_px) }}</td>
+                                <td class="num">{{ '%.0f'|format(z.confidence * 100) }}%</td>
+                                <td class="mono" style="font-size:11px">
+                                    {{ z.bbox | join(', ') }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ==================== SIDE COLUMN ==================== -->
+    <div class="col-xl-4">
+
+        <!-- AI remarks -->
+        <div class="card-fs mb-4 rise">
+            <div class="card-head">
+                <h3><i class="bi bi-robot me-1" style="color:var(--accent)"></i> AI remarks</h3>
+            </div>
+            <div class="card-body-fs">
+                <p style="font-size:13.5px;line-height:1.7;color:var(--ink-2);margin:0">
+                    {{ r['remarks'] }}
+                </p>
+
+                {% if r['notes'] %}
+                <div class="mt-3 pt-3" style="border-top:1px solid var(--line)">
+                    <div class="eyebrow mb-2">Analyst notes</div>
+                    <p style="font-size:12.5px;color:var(--muted);margin:0">{{ r['notes'] }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Detected assets -->
+        {% if assets %}
+        <div class="card-fs mb-4 rise">
+            <div class="card-head">
+                <h3>Exposed assets</h3>
+                <span class="mono" style="font-size:10px;color:var(--sev-critical)">
+                    {{ r['submerged_assets'] }} IN WATER
+                </span>
+            </div>
+            <div class="card-body-fs" style="max-height:280px;overflow-y:auto">
+                {% for a in assets %}
+                <div class="d-flex align-items-center justify-content-between py-2"
+                     style="border-bottom:1px solid var(--line)">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-{{ 'person' if a.label == 'person'
+                            else 'truck' if a.label in ['truck','bus']
+                            else 'water' if a.label == 'boat' else 'car-front' }}"
+                           style="color:{{ 'var(--sev-critical)' if a.submerged else 'var(--muted)' }}"></i>
+                        <span style="font-size:13px;text-transform:capitalize">{{ a.label }}</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="mono" style="font-size:10.5px;color:var(--muted)">
+                            {{ '%.0f'|format(a.confidence * 100) }}%
+                        </span>
+                        {% if a.submerged %}
+                            <span class="sev sev-critical" style="font-size:9.5px">Submerged</span>
+                        {% else %}
+                            <span class="sev sev-low" style="font-size:9.5px">Clear</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Response playbook -->
+        <div class="card-fs rise">
+            <div class="card-head">
+                <h3><i class="bi bi-shield-check me-1"
+                       style="color:var(--sev-{{ r['severity']|lower }})"></i>
+                    Response actions</h3>
+            </div>
+            <div class="card-body-fs">
+                {% for rec in recommendations %}
+                <div class="rec-item">
+                    <span class="n">{{ '%02d' % loop.index }}</span>
+                    <span>{{ rec }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

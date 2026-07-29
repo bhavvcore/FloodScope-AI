@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · FloodScope AI{% endblock %}
+{% block heading %}Operations Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- ==================== HEADER ROW ==================== -->
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <div>
+        <div class="eyebrow mb-2" style="max-width:260px">Situation overview</div>
+        <h2 style="font-size:22px;margin:0">
+            Welcome back, {{ nav_user['full_name'].split()[0] if nav_user and nav_user['full_name'] else session['username'] }}
+        </h2>
+        <p style="color:var(--muted);font-size:13.5px;margin:5px 0 0">
+            {{ stats.total }} assessment{{ '' if stats.total == 1 else 's' }} on record
+            {%- if stats.critical %} · {{ stats.critical }} at high or critical severity{% endif %}
+        </p>
+    </div>
+
+    <a href="{{ url_for('upload') }}" class="btn-fs btn-primary-fs">
+        <i class="bi bi-cloud-arrow-up"></i> New analysis
+    </a>
+</div>
+
+<!-- ==================== KPI CARDS ==================== -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="kpi rise">
+            <div class="kpi-icon"><i class="bi bi-images"></i></div>
+            <div class="kpi-label">Total assessments</div>
+            <div class="kpi-value">{{ stats.total }}</div>
+            <div class="kpi-foot">Images processed to date</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="kpi rise">
+            <div class="kpi-icon" style="background:rgba(232,66,90,.12);color:var(--sev-critical)">
+                <i class="bi bi-exclamation-octagon"></i>
+            </div>
+            <div class="kpi-label">High / critical</div>
+            <div class="kpi-value" style="color:var(--sev-critical)">{{ stats.critical }}</div>
+            <div class="kpi-foot">Requiring urgent response</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="kpi rise">
+            <div class="kpi-icon" style="background:rgba(242,193,78,.12);color:var(--sev-moderate)">
+                <i class="bi bi-droplet-half"></i>
+            </div>
+            <div class="kpi-label">Mean inundation</div>
+            <div class="kpi-value">{{ stats.avg_flood }}<span>%</span></div>
+            <div class="kpi-foot">Peak recorded: {{ stats.max_flood }}%</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="kpi rise">
+            <div class="kpi-icon"><i class="bi bi-bullseye"></i></div>
+            <div class="kpi-label">Mean confidence</div>
+            <div class="kpi-value">{{ stats.avg_conf }}<span>%</span></div>
+            <div class="kpi-foot">Segmentation reliability</div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== CHARTS ==================== -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card-fs h-100 rise">
+            <div class="card-head">
+                <h3>Severity distribution</h3>
+                <span class="mono" style="font-size:10px;color:var(--muted)">ALL TIME</span>
+            </div>
+            <div class="card-body-fs">
+                {% if stats.total %}
+                    <div style="height:246px">
+                        <canvas id="severityChart"
+                                data-values='[{{ stats.distribution.Low }},
+                                              {{ stats.distribution.Moderate }},
+                                              {{ stats.distribution.High }},
+                                              {{ stats.distribution.Critical }}]'></canvas>
+                    </div>
+                {% else %}
+                    <div class="empty">
+                        <i class="bi bi-pie-chart"></i>
+                        No assessments yet. Run one to populate this chart.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card-fs h-100 rise">
+            <div class="card-head">
+                <h3>Assessment activity</h3>
+                <span class="mono" style="font-size:10px;color:var(--muted)">LAST 7 DAYS</span>
+            </div>
+            <div class="card-body-fs">
+                {% if stats.trend.labels %}
+                    <div style="height:246px">
+                        <canvas id="trendChart"
+                                data-labels='{{ stats.trend.labels | tojson }}'
+                                data-values='{{ stats.trend.counts | tojson }}'></canvas>
+                    </div>
+                {% else %}
+                    <div class="empty">
+                        <i class="bi bi-graph-up"></i>
+                        Activity appears here once you analyse an image.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== SEVERITY SCALE REFERENCE ==================== -->
+<div class="card-fs mb-4 rise">
+    <div class="card-head">
+        <h3>Severity scale</h3>
+        <span class="mono" style="font-size:10px;color:var(--muted)">
+            GRADED ON % OF FRAME INUNDATED
+        </span>
+    </div>
+    <div class="card-body-fs">
+        <div class="row g-3">
+            {% set bands = [
+                ('Low', '0 – 8%', 'P4 · Monitor', 'Localised waterlogging. No deployment.'),
+                ('Moderate', '8 – 22%', 'P3 · Elevated', 'Access routes affected. Teams on standby.'),
+                ('High', '22 – 45%', 'P2 · Urgent', 'Structural exposure. Begin evacuation.'),
+                ('Critical', '45 – 100%', 'P1 · Immediate', 'Major failure. Declare emergency.')
+            ] %}
+            {% for name, range, prio, desc in bands %}
+            <div class="col-sm-6 col-xl-3">
+                <div style="border-left:3px solid var(--sev-{{ name|lower }});
+                            padding:2px 0 2px 13px;height:100%">
+                    <div class="sev sev-{{ name|lower }} mb-2">{{ name }}</div>
+                    <div class="mono" style="font-size:15px;font-weight:600">{{ range }}</div>
+                    <div class="mono" style="font-size:10px;color:var(--muted);
+                                             letter-spacing:.08em;margin:3px 0 6px">{{ prio }}</div>
+                    <div style="font-size:12.5px;color:var(--ink-2);line-height:1.5">{{ desc }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- ==================== RECENT ANALYSES ==================== -->
+<div class="card-fs rise">
+    <div class="card-head">
+        <h3>Recent assessments</h3>
+        <a href="{{ url_for('history') }}" class="mono"
+           style="font-size:10.5px;letter-spacing:.1em">VIEW ALL <i class="bi bi-arrow-right"></i></a>
+    </div>
+
+    {% if stats.recent %}
+    <div class="table-responsive">
+        <table class="table-fs">
+            <thead>
+                <tr>
+                    <th>Preview</th>
+                    <th>Location</th>
+                    <th>Severity</th>
+                    <th>Flooded</th>
+                    <th>Confidence</th>
+                    <th>Priority</th>
+                    <th>Captured</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in stats.recent %}
+                <tr>
+                    <td>
+                        <img class="thumb" alt="Result preview"
+                             src="{{ url_for('static', filename='results/' ~ r['overlay_image']) }}">
+                    </td>
+                    <td>
+                        <div style="font-weight:600;color:var(--ink)">{{ r['location'] }}</div>
+                        <div class="mono" style="font-size:10px;color:var(--muted)">
+                            FS-{{ '%05d' % r['id'] }}
+                        </div>
+                    </td>
+                    <td><span class="sev sev-{{ r['severity']|lower }}">{{ r['severity'] }}</span></td>
+                    <td class="num">{{ '%.1f' % r['flooded_percent'] }}%</td>
+                    <td class="num">{{ '%.0f' % r['confidence'] }}%</td>
+                    <td>
+                        <span class="priority p{{ r['priority'][1] }}">{{ r['priority'] }}</span>
+                    </td>
+                    <td class="mono" style="font-size:11px">{{ r['created_at'] | pretty_date }}</td>
+                    <td>
+                        <a href="{{ url_for('result', analysis_id=r['id']) }}"
+                           class="btn-fs btn-ghost-fs" style="padding:5px 11px;font-size:12px">
+                            Open
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <div class="empty">
+            <i class="bi bi-inbox"></i>
+            <div style="font-weight:600;color:var(--ink-2);margin-bottom:5px">
+                No assessments yet
+            </div>
+            Upload a satellite or drone image to run your first analysis.
+            <div class="mt-3">
+                <a href="{{ url_for('upload') }}" class="btn-fs btn-primary-fs">
+                    <i class="bi bi-cloud-arrow-up"></i> Start an analysis
+                </a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+{% endblock %}

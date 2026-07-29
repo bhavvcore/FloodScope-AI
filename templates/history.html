@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}History · FloodScope AI{% endblock %}
+{% block heading %}Assessment History{% endblock %}
+
+{% block content %}
+
+<!-- ==================== FILTER BAR ==================== -->
+<div class="card-fs mb-4 rise">
+    <div class="card-body-fs">
+        <form method="GET" action="{{ url_for('history') }}" class="row g-3 align-items-end">
+
+            <div class="col-md-6">
+                <label class="form-label-fs" for="q">Search</label>
+                <input class="input-fs" type="text" id="q" name="q" value="{{ search }}"
+                       placeholder="Filter by location or filename">
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label-fs" for="severity">Severity</label>
+                <select class="input-fs" id="severity" name="severity">
+                    {% for s in ['All', 'Low', 'Moderate', 'High', 'Critical'] %}
+                        <option value="{{ s }}" {{ 'selected' if severity == s }}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn-fs btn-primary-fs flex-grow-1">
+                    <i class="bi bi-funnel"></i> Apply
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ==================== RESULTS ==================== -->
+<div class="card-fs rise">
+    <div class="card-head">
+        <h3>Records</h3>
+        <span class="mono" style="font-size:10px;color:var(--muted)">
+            {{ rows | length }} RESULT{{ '' if rows|length == 1 else 'S' }}
+        </span>
+    </div>
+
+    {% if rows %}
+    <div class="table-responsive">
+        <table class="table-fs">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Preview</th>
+                    <th>Location</th>
+                    <th>Severity</th>
+                    <th>Flooded</th>
+                    <th>Damage</th>
+                    <th>Confidence</th>
+                    <th>Priority</th>
+                    <th>Analysed</th>
+                    <th class="no-print">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                <tr>
+                    <td class="mono" style="font-size:11px;color:var(--muted)">
+                        FS-{{ '%05d' % r['id'] }}
+                    </td>
+
+                    <td>
+                        <img class="thumb" alt="Result preview"
+                             src="{{ url_for('static', filename='results/' ~ r['overlay_image']) }}">
+                    </td>
+
+                    <td>
+                        <div style="font-weight:600;color:var(--ink)">{{ r['location'] }}</div>
+                        <div class="mono" style="font-size:10px;color:var(--muted)">
+                            {{ r['original_filename'][:28] }}
+                        </div>
+                    </td>
+
+                    <td><span class="sev sev-{{ r['severity']|lower }}">{{ r['severity'] }}</span></td>
+                    <td class="num">{{ '%.1f' % r['flooded_percent'] }}%</td>
+                    <td>
+                        <span style="font-size:12.5px">{{ r['damage_level'] }}</span>
+                        <div class="mono" style="font-size:10px;color:var(--muted)">
+                            {{ '%.0f' % r['damage_score'] }}/100
+                        </div>
+                    </td>
+                    <td class="num">{{ '%.0f' % r['confidence'] }}%</td>
+                    <td><span class="priority p{{ r['priority'][1] }}">{{ r['priority'] }}</span></td>
+                    <td class="mono" style="font-size:11px">{{ r['created_at'] | pretty_date }}</td>
+
+                    <td class="no-print">
+                        <div class="d-flex gap-1">
+                            <a href="{{ url_for('result', analysis_id=r['id']) }}"
+                               class="icon-btn" title="Open assessment">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                            <a href="{{ url_for('report_pdf', analysis_id=r['id']) }}"
+                               class="icon-btn" title="Download PDF">
+                                <i class="bi bi-file-earmark-pdf"></i>
+                            </a>
+                            <form method="POST"
+                                  action="{{ url_for('delete_history', analysis_id=r['id']) }}"
+                                  onsubmit="return confirm('Delete assessment FS-{{ '%05d' % r['id'] }}? This cannot be undone.');">
+                                <button class="icon-btn" type="submit" title="Delete record"
+                                        style="color:var(--sev-critical)">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <div class="empty">
+            <i class="bi bi-search"></i>
+            <div style="font-weight:600;color:var(--ink-2);margin-bottom:5px">
+                Nothing matches those filters
+            </div>
+            {% if search or severity != 'All' %}
+                Clear the search or widen the severity filter.
+                <div class="mt-3">
+                    <a href="{{ url_for('history') }}" class="btn-fs btn-ghost-fs">
+                        Reset filters
+                    </a>
+                </div>
+            {% else %}
+                Your analysed images will be archived here.
+                <div class="mt-3">
+                    <a href="{{ url_for('upload') }}" class="btn-fs btn-primary-fs">
+                        <i class="bi bi-cloud-arrow-up"></i> Start an analysis
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+{% endblock %}

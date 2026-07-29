@@ -1,0 +1,20 @@
+# ============================================================
+#  Render.com deployment blueprint
+#  Render reads this automatically when you connect the repo.
+# ============================================================
+services:
+  - type: web
+    name: floodscope-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-deploy.txt
+    # --timeout 120 because CV inference on a cold free-tier
+    # instance can exceed gunicorn's default 30s worker timeout.
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: FLASK_DEBUG
+        value: "0"           # never run the debugger in production
+      - key: FLOODSCOPE_SECRET
+        generateValue: true  # Render generates a strong random secret

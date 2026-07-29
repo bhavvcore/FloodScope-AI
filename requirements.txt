@@ -1,0 +1,24 @@
+# ============================================================
+#  FloodScope AI - Python dependencies
+#  Install:  pip install -r requirements.txt
+# ============================================================
+
+# --- Web framework -------------------------------------------------
+Flask==3.0.3
+Werkzeug==3.0.3
+
+# --- Computer Vision & numerical -----------------------------------
+opencv-python-headless==4.10.0.84   # use opencv-python if you need GUI windows
+numpy==1.26.4
+Pillow==10.4.0
+
+# --- PDF report generation -----------------------------------------
+reportlab==4.2.2
+
+# --- Deep learning (OPTIONAL) --------------------------------------
+# The app runs fully without these using the OpenCV hybrid pipeline.
+# Install them to enable YOLOv8 asset detection and to load a
+# fine-tuned flood segmentation model.
+ultralytics==8.2.103
+torch==2.3.1
+torchvision==0.18.1

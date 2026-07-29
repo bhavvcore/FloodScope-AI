@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+venv/
+env/
+.env
+database/*.db
+static/uploads/*
+static/results/*
+!static/uploads/.gitkeep
+!static/results/.gitkeep
+model/weights/*.pt
+.DS_Store
+.vscode/
+.idea/

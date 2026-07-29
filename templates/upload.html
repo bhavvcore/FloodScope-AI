@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}New analysis · FloodScope AI{% endblock %}
+{% block heading %}New Analysis{% endblock %}
+
+{% block content %}
+
+<div class="row g-4">
+
+    <!-- ==================== UPLOAD FORM ==================== -->
+    <div class="col-lg-8">
+        <form method="POST" action="{{ url_for('upload') }}"
+              enctype="multipart/form-data" data-analyse-form>
+
+            <div class="card-fs mb-4 rise">
+                <div class="card-head">
+                    <h3>Source imagery</h3>
+                    <span class="mono" style="font-size:10px;color:var(--muted)">
+                        PNG · JPG · TIFF · BMP · WEBP · MAX 16 MB
+                    </span>
+                </div>
+                <div class="card-body-fs">
+
+                    <!-- Primary (post-event) image -->
+                    <div class="dropzone" data-dropzone="image">
+                        <input type="file" id="image" name="image" accept="image/*"
+                               required hidden>
+
+                        <div data-prompt>
+                            <div class="dz-icon"><i class="bi bi-satellite"></i></div>
+                            <div style="font-family:var(--font-display);font-weight:600;
+                                        font-size:15.5px;color:var(--ink)">
+                                Drop the post-event frame here
+                            </div>
+                            <div style="color:var(--muted);font-size:13px;margin-top:5px">
+                                or click to browse · satellite, aerial or drone capture
+                            </div>
+                        </div>
+
+                        <img class="dz-preview d-none mx-auto" data-preview alt="Selected image">
+                        <div class="mono d-none mt-3" data-filename
+                             style="font-size:11px;color:var(--accent)"></div>
+                    </div>
+
+                    <!-- Optional pre-event image for change detection -->
+                    <div class="mt-4">
+                        <div class="eyebrow mb-3">Optional · change detection</div>
+
+                        <div class="dropzone" data-dropzone="before_image"
+                             style="padding:24px 18px">
+                            <input type="file" id="before_image" name="before_image"
+                                   accept="image/*" hidden>
+
+                            <div data-prompt>
+                                <div style="font-size:13.5px;color:var(--ink-2)">
+                                    <i class="bi bi-layers me-2" style="color:var(--accent)"></i>
+                                    Add a <strong>pre-event</strong> image of the same location
+                                </div>
+                                <div style="color:var(--muted);font-size:12px;margin-top:4px">
+                                    Enables before/after comparison and isolates newly
+                                    flooded terrain from permanent water bodies
+                                </div>
+                            </div>
+
+                            <img class="dz-preview d-none mx-auto" data-preview
+                                 style="max-height:150px" alt="Pre-event image">
+                            <div class="mono d-none mt-2" data-filename
+                                 style="font-size:11px;color:var(--accent)"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metadata -->
+            <div class="card-fs mb-4 rise">
+                <div class="card-head"><h3>Scene metadata</h3></div>
+                <div class="card-body-fs">
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <label class="form-label-fs" for="location">
+                                Location <i class="bi bi-geo-alt"></i>
+                            </label>
+                            <input class="input-fs" type="text" id="location" name="location"
+                                   placeholder="e.g. Kuttanad, Alappuzha District, Kerala">
+                        </div>
+
+                        <div class="col-md-5">
+                            <label class="form-label-fs" for="capture_time">
+                                Capture date &amp; time
+                            </label>
+                            <input class="input-fs" type="datetime-local" id="capture_time"
+                                   name="capture_time">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label-fs" for="notes">
+                                Analyst notes
+                            </label>
+                            <textarea class="input-fs" id="notes" name="notes" rows="3"
+                                      placeholder="Weather conditions, sensor, altitude, known ground truth..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn-fs btn-primary-fs">
+                    <i class="bi bi-cpu"></i> Run analysis
+                </button>
+                <a href="{{ url_for('dashboard') }}" class="btn-fs btn-ghost-fs">Cancel</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- ==================== SIDE PANEL ==================== -->
+    <div class="col-lg-4">
+
+        <div class="card-fs mb-4 rise">
+            <div class="card-head"><h3>Processing pipeline</h3></div>
+            <div class="card-body-fs">
+                {% set steps = [
+                    ('Illumination normalisation',
+                     'CLAHE on the LAB lightness channel plus a bilateral filter, so exposure and haze do not shift the colour thresholds.'),
+                    ('Water index',
+                     'A normalised blue–red difference — the true-colour analogue of NDWI — scores clear water.'),
+                    ('Turbidity gate',
+                     'An HSV gate for desaturated brown tones catches silt-laden floodwater that the index misses.'),
+                    ('Texture analysis',
+                     'Local standard deviation separates optically flat water from vegetation and rubble.'),
+                    ('Segmentation',
+                     'Otsu thresholding and morphological cleanup produce the flood mask and its polygons.'),
+                    ('Asset detection',
+                     'YOLOv8 locates vehicles, boats and people, then flags those inside the water mask.'),
+                    ('Severity grading',
+                     'Extent, exposed assets and fragmentation combine into the damage index and severity band.')
+                ] %}
+
+                {% for name, desc in steps %}
+                <div class="rec-item">
+                    <span class="n">{{ '%02d' % loop.index }}</span>
+                    <div>
+                        <div style="font-weight:600;color:var(--ink);font-size:13px">{{ name }}</div>
+                        <div style="font-size:12px;color:var(--muted);line-height:1.5">{{ desc }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card-fs rise">
+            <div class="card-head"><h3>Imagery guidance</h3></div>
+            <div class="card-body-fs">
+                <ul style="padding-left:17px;margin:0;font-size:13px;
+                           color:var(--ink-2);line-height:1.85">
+                    <li>Nadir (top-down) captures grade most accurately.</li>
+                    <li>Cloud cover over the flood plain suppresses detection —
+                        prefer a clear frame or SAR-derived imagery.</li>
+                    <li>Keep the ground sample distance consistent between the
+                        before and after frames.</li>
+                    <li>Percentages are relative to the visible frame, not to
+                        an absolute land area.</li>
+                </ul>
+
+                <div class="alert-fs info mt-3" style="font-size:12.5px">
+                    <i class="bi bi-info-circle"></i>
+                    <span>Every result is machine-generated. Verify against
+                          ground reports before acting.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · FloodScope AI{% endblock %}
+{% block heading %}Error {{ code }}{% endblock %}
+
+{% block content %}
+<div class="card-fs rise" style="max-width:520px;margin:40px auto">
+    <div class="card-body-fs text-center" style="padding:44px 30px">
+
+        <div class="metric" style="font-size:62px;font-weight:600;
+             color:var(--sev-{{ 'critical' if code == 500 else 'moderate' }});line-height:1">
+            {{ code }}
+        </div>
+
+        <h2 class="mt-3" style="font-size:19px">
+            {{ 'Page not found' if code == 404
+               else 'File too large' if code == 413
+               else 'Server error' }}
+        </h2>
+
+        <p style="color:var(--muted);font-size:13.5px">{{ message }}</p>
+
+        <div class="d-flex gap-2 justify-content-center mt-4">
+            <a href="{{ url_for('dashboard') }}" class="btn-fs btn-primary-fs">
+                <i class="bi bi-grid-1x2"></i> Back to dashboard
+            </a>
+            <a href="{{ url_for('upload') }}" class="btn-fs btn-ghost-fs">New analysis</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
